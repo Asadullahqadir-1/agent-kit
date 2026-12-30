@@ -29,3 +29,9 @@ def test_a_mistake_goes_back_to_the_model():
 def test_it_ends():
     r = Agent(Script(*[Call("add", {"a": 1, "b": i}) for i in range(9)]), [add], max_steps=3).run("x")
     assert r.why == "steps" and r.steps == 3
+
+
+def test_circles():
+    same = Call("add", {"a": 1, "b": 1})
+    r = Agent(Script(same, same, same, same), [add]).run("x")
+    assert r.why == "stopped" and r.steps == 3 and "already did" in r.messages[-3].text

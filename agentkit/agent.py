@@ -34,12 +34,20 @@ class Agent:
         return "done" if got is None else str(got)
 
     def run(self, task, history=()):
-        messages = [Message("system", self.rules), *history, Message("user", task)]
+        messages, before = [Message("system", self.rules), *history, Message("user", task)], {}
         for step in range(1, self.max_steps + 1):
             said = self.model(messages, self.box.describe())
             messages.append(said)
             if not said.calls:
                 return Result(said.text, "done", messages, step)
             for c in said.calls:
-                messages.append(Message("tool", self.use(c), tool=c.tool))
+                key = f"{c.tool} {sorted(c.args.items()) if isinstance(c.args, dict) else c.args}"
+                got = self.use(c)
+                before.setdefault(key, []).append(got)
+                if before[key][-3:] == [got] * 3:
+                    messages.append(Message("tool", got, tool=c.tool))
+                    return Result(f"I stopped: {c.tool} gave the same result three times.", "stopped", messages, step)
+                if before[key][-2:] == [got] * 2:
+                    got += "\n(You already did exactly this. Try something else or answer.)"
+                messages.append(Message("tool", got, tool=c.tool))
         return Result("I did not finish in the allowed number of steps.", "steps", messages, self.max_steps)
