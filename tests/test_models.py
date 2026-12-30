@@ -34,3 +34,11 @@ def test_written_calls():
     assert calls_in('{"name": "Ali"}', {"add"}) == ([], '{"name": "Ali"}')
     got = ReadsText(Script(text))([], [{"function": {"name": "add"}}])
     assert got.calls and got.text == "I will add."
+
+
+def test_patient():
+    from agentkit.models import Patient
+    waits = []
+    assert Patient(Script(ModelError("a"), ModelError("b"), "ok"), sleep=waits.append)([]).text == "ok" and waits == [1, 2]
+    with pytest.raises(ModelError):
+        Patient(Script(ModelError("a"), ModelError("b")), times=2, sleep=waits.append)([])

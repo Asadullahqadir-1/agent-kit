@@ -90,3 +90,20 @@ class ReadsText:
         if not got.calls and got.text:
             got.calls, got.text = calls_in(got.text, {t["function"]["name"] for t in tools})
         return got
+
+
+class Patient:
+    """Around any model: waits and tries again, longer each time."""
+
+    def __init__(self, model, times=3, wait=1., sleep=None):
+        import time
+        self.model, self.times, self.wait, self.sleep = model, times, wait, sleep or time.sleep
+
+    def __call__(self, messages, tools=()):
+        for n in range(self.times):
+            try:
+                return self.model(messages, tools)
+            except ModelError:
+                if n == self.times - 1:
+                    raise
+                self.sleep(self.wait * 2 ** n)
