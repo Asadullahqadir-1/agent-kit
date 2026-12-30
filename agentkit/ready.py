@@ -78,3 +78,21 @@ class Folder:
             p.write_text(text, encoding="utf-8")
             return f"{len(text)} letters written to {name}"
         return [list_files, read_file, write_file]
+
+
+@tool
+def days_between(first: str, second: str):
+    """How many days lie between two dates, written like 2026-12-31."""
+    try:
+        a, b = (datetime.date.fromisoformat(x) for x in (first, second))
+    except ValueError:
+        raise ToolError("write dates like 2026-12-31") from None
+    return f"{(b - a).days} days. {first} is a {a:%A}, {second} is a {b:%A}."
+
+
+def today(now=datetime.date.today):
+    @tool
+    def current_date():
+        """The date of today."""
+        return f"{now():%A, %Y-%m-%d}"
+    return current_date

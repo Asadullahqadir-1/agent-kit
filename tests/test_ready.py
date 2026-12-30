@@ -33,3 +33,12 @@ def test_a_link_does_not_lead_out(tmp_path):
     (tmp_path / "in" / "link").symlink_to(tmp_path / "secret.txt")
     with pytest.raises(ToolError, match="outside"):
         Folder(tmp_path / "in").tools()[1].run("link")
+
+
+def test_dates():
+    import datetime
+    from agentkit.ready import days_between, today
+    assert days_between.run("2026-12-31", "2027-01-02").startswith("2 days. 2026-12-31 is a Thursday")
+    assert today(lambda: datetime.date(2026, 12, 31)).run() == "Thursday, 2026-12-31"
+    with pytest.raises(ToolError):
+        days_between.run("31.12.2026", "x")
