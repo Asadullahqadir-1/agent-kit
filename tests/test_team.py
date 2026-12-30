@@ -27,3 +27,8 @@ def test_together():
 def test_names():
     with pytest.raises(ValueError):
         as_tool(None, "my helper", "x")
+
+
+def test_vote():
+    from agentkit.team import vote
+    assert vote(["Lahore.", "Karachi", "lahore"]) == ("Lahore.", 2, 3) and vote(["a", "b"]) == ("a", 1, 2)
