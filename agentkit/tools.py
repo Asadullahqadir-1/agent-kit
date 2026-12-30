@@ -48,3 +48,35 @@ def tool(f=None, *, risky=False):
         if p.default is inspect.Parameter.empty:
             need.append(name)
     return Tool(f.__name__, doc.split("\n")[0], {"type": "object", "properties": fields, "required": need}, f, risky)
+
+
+def fit(value, s, name):
+    """The value in the right type, or an error the model can understand. Models often send numbers as text."""
+    kind = s["type"]
+    try:
+        if kind == "integer" and not isinstance(value, bool) and float(value) == int(float(value)):
+            value = int(float(value))
+        elif kind == "number" and not isinstance(value, bool):
+            value = float(value)
+        elif kind == "boolean" and isinstance(value, str) and value.lower() in ("true", "false"):
+            value = value.lower() == "true"
+    except (TypeError, ValueError, OverflowError):
+        pass
+    good = {"string": str, "integer": int, "number": float, "boolean": bool, "array": list, "object": dict}[kind]
+    if not isinstance(value, good) or kind == "integer" and isinstance(value, bool):
+        raise ToolError(f"{name} must be {kind}, not {value!r}")
+    if "enum" in s and value not in s["enum"]:
+        raise ToolError(f"{name} must be one of {', '.join(map(str, s['enum']))}, not {value!r}")
+    return [fit(v, s["items"], f"{name}[{i}]") for i, v in enumerate(value)] if kind == "array" and "items" in s else value
+
+
+def check(t, args):
+    if not isinstance(args, dict):
+        raise ToolError("the arguments must be an object with names")
+    known, extra = t.schema["properties"], [a for a in args if a not in t.schema["properties"]]
+    if extra:
+        raise ToolError(f"{t.name} does not know {extra[0]!r}. It knows: {', '.join(known) or 'nothing'}")
+    missing = [n for n in t.schema["required"] if args.get(n) is None]
+    if missing:
+        raise ToolError(f"{t.name} needs {', '.join(missing)}")
+    return {k: fit(v, known[k], k) for k, v in args.items() if v is not None}

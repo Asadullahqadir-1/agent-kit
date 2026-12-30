@@ -24,3 +24,16 @@ def test_lists_and_optional():
     def f(a: list[int], b: str | None = None):
         """x"""
     assert f.schema["properties"] == {"a": {"type": "array", "items": {"type": "integer"}}, "b": {"type": "string"}}
+
+
+def test_numbers_as_text_are_repaired():
+    from agentkit.tools import check
+    assert check(weather, {"city": "Gilgit", "days": "3"}) == {"city": "Gilgit", "days": 3}
+
+
+def test_clear_errors():
+    import pytest
+    from agentkit.tools import ToolError, check
+    for args, text in (({}, "needs city"), ({"town": "x"}, "does not know 'town'"), ({"city": 5}, "must be string"), ({"city": "x", "unit": "K"}, "one of C, F"), ({"city": "x", "days": "many"}, "integer"), ([], "object")):
+        with pytest.raises(ToolError, match=text):
+            check(weather, args)
