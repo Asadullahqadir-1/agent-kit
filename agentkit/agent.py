@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from .approve import Approval
 from .limits import in_time, shorten
+from .models import ModelError
 from .tools import Toolbox, ToolError, check
 from .trace import Trace
 from .types import Message
@@ -45,7 +46,11 @@ class Agent:
         for step in range(1, self.max_steps + 1):
             if budget and (what := budget.empty()):
                 return Result(f"I stopped: the limit for {what} is reached.", "stopped", messages, step - 1)
-            said = self.model(messages, self.box.describe())
+            try:
+                said = self.model(messages, self.box.describe())
+            except ModelError as e:
+                self.trace.add("error", step=step, text=str(e))
+                return Result(f"The model does not answer: {e}", "error", messages, step)
             if budget:
                 budget.add(messages, said)
             messages.append(said)

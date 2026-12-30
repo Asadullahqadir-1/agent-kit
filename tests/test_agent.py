@@ -54,3 +54,8 @@ def test_budget():
     now = iter(range(0, 100, 10))
     r = Agent(calls(), [add]).run("x", budget=Budget(seconds=25, clock=lambda: next(now)))
     assert "seconds" in r.text and r.steps == 2
+
+
+def test_model_is_gone():
+    r = Agent(Script(), [add]).run("x")
+    assert r.why == "error" and "does not answer" in r.text
