@@ -1,6 +1,7 @@
 """The loop that makes an agent out of a model."""
 from dataclasses import dataclass, field
 
+from .limits import shorten
 from .tools import Toolbox, ToolError, check
 from .types import Message
 
@@ -18,8 +19,8 @@ class Result:
 
 
 class Agent:
-    def __init__(self, model, tools=(), rules="You are a helpful assistant. Use the tools when you need facts.", max_steps=12):
-        self.model, self.rules, self.max_steps = model, rules, max_steps
+    def __init__(self, model, tools=(), rules="You are a helpful assistant. Use the tools when you need facts.", max_steps=12, max_result=4000):
+        self.model, self.rules, self.max_steps, self.max_result = model, rules, max_steps, max_result
         self.box = tools if isinstance(tools, Toolbox) else Toolbox(tools)
 
     def use(self, call):
@@ -31,7 +32,7 @@ class Agent:
             return f"Error: {e}"
         except Exception as e:
             return f"Error: {call.tool} failed with {type(e).__name__}: {e}"
-        return "done" if got is None else str(got)
+        return "done" if got is None else shorten(str(got), self.max_result)
 
     def run(self, task, history=()):
         messages, before = [Message("system", self.rules), *history, Message("user", task)], {}
