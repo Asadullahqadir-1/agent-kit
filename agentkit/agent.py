@@ -1,0 +1,45 @@
+"""The loop that makes an agent out of a model."""
+from dataclasses import dataclass, field
+
+from .tools import Toolbox, ToolError, check
+from .types import Message
+
+
+@dataclass
+class Result:
+    text: str
+    why: str                              # done, steps, stopped, error
+    messages: list = field(default_factory=list)
+    steps: int = 0
+
+    @property
+    def ok(self):
+        return self.why == "done"
+
+
+class Agent:
+    def __init__(self, model, tools=(), rules="You are a helpful assistant. Use the tools when you need facts.", max_steps=12):
+        self.model, self.rules, self.max_steps = model, rules, max_steps
+        self.box = tools if isinstance(tools, Toolbox) else Toolbox(tools)
+
+    def use(self, call):
+        """Run one tool. A mistake becomes a text for the model, not a crash."""
+        try:
+            t = self.box.get(call.tool)
+            got = t.run(**check(t, call.args))
+        except ToolError as e:
+            return f"Error: {e}"
+        except Exception as e:
+            return f"Error: {call.tool} failed with {type(e).__name__}: {e}"
+        return "done" if got is None else str(got)
+
+    def run(self, task, history=()):
+        messages = [Message("system", self.rules), *history, Message("user", task)]
+        for step in range(1, self.max_steps + 1):
+            said = self.model(messages, self.box.describe())
+            messages.append(said)
+            if not said.calls:
+                return Result(said.text, "done", messages, step)
+            for c in said.calls:
+                messages.append(Message("tool", self.use(c), tool=c.tool))
+        return Result("I did not finish in the allowed number of steps.", "steps", messages, self.max_steps)
