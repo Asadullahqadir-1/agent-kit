@@ -45,3 +45,12 @@ def test_a_slow_tool():
         time.sleep(5)
     a = Agent(Script(Call("sleep"), "ok"), [sleep], tool_seconds=.05)
     assert "longer than 0.05" in a.run("x").messages[-2].text
+
+
+def test_budget():
+    from agentkit.limits import Budget
+    calls = lambda: Script(*[Call("add", {"a": 1, "b": i}) for i in range(9)])
+    assert "model calls" in Agent(calls(), [add]).run("x", budget=Budget(calls=2)).text
+    now = iter(range(0, 100, 10))
+    r = Agent(calls(), [add]).run("x", budget=Budget(seconds=25, clock=lambda: next(now)))
+    assert "seconds" in r.text and r.steps == 2

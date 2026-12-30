@@ -32,3 +32,21 @@ def in_time(f, seconds):
     if "bad" in box:
         raise box["bad"]
     return box["ok"]
+
+
+class Budget:
+    """Counts what a run uses. None means no limit."""
+
+    def __init__(self, calls=None, letters=None, seconds=None, clock=time.monotonic):
+        self.most = {"model calls": calls, "letters": letters, "seconds": seconds}
+        self.clock, self.start = clock, clock()
+        self.used = {"model calls": 0, "letters": 0, "seconds": 0}
+
+    def add(self, messages, said):
+        self.used["model calls"] += 1
+        self.used["letters"] += sum(len(m.text) for m in messages) + len(said.text)
+
+    def empty(self):
+        """The name of the limit that is reached, or None."""
+        self.used["seconds"] = self.clock() - self.start
+        return next((k for k, most in self.most.items() if most is not None and self.used[k] >= most), None)

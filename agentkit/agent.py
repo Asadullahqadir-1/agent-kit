@@ -36,10 +36,14 @@ class Agent:
             return f"Error: {call.tool} failed with {type(e).__name__}: {e}"
         return "done" if got is None else shorten(str(got), self.max_result)
 
-    def run(self, task, history=()):
+    def run(self, task, history=(), budget=None):
         messages, before = [Message("system", self.rules), *history, Message("user", task)], {}
         for step in range(1, self.max_steps + 1):
+            if budget and (what := budget.empty()):
+                return Result(f"I stopped: the limit for {what} is reached.", "stopped", messages, step - 1)
             said = self.model(messages, self.box.describe())
+            if budget:
+                budget.add(messages, said)
             messages.append(said)
             if not said.calls:
                 return Result(said.text, "done", messages, step)
