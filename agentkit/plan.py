@@ -41,3 +41,38 @@ def order(steps):
         done |= set(now)
         left -= set(now)
     return rounds
+
+
+MAKE = 'Split the task into the fewest steps that make sense. Answer only with JSON: [{"what": "...", "needs": [numbers of earlier steps]}]\n\nTask: '
+
+
+class Planner:
+    def __init__(self, model, worker, replans=1):
+        """worker: an Agent, or anything with run(task) that gives back .ok and .text"""
+        self.model, self.worker, self.replans = model, worker, replans
+
+    def make(self, task, more=""):
+        steps = read_plan(self.model([Message("user", MAKE + task + more)]).text)
+        if not steps:
+            raise ValueError("the model did not give a plan")
+        order(steps)
+        return steps
+
+    def run(self, task):
+        steps, old = self.make(task), []
+        while True:
+            for i in (n for group in order(steps) for n in group):
+                s = steps[i - 1]
+                known = "\n".join(f"Result of '{x.what}': {x.result}" for x in old + [steps[n - 1] for n in s.needs] if x.state == "done")
+                got = self.worker.run(f"{s.what}\n\n{known}".strip())
+                s.state, s.result = "done" if got.ok else "failed", got.text
+                if not got.ok:
+                    break
+            bad = next((s for s in steps if s.state == "failed"), None)
+            old += [s for s in steps if s.state != "open"]
+            if not bad or self.replans == 0:
+                break
+            self.replans -= 1
+            ready = "; ".join(s.what for s in old if s.state == "done") or "nothing"
+            steps = self.make(task, f"\nAlready done: {ready}\nThis failed: {bad.what} ({bad.result})\nFind another way for the rest.")
+        return old
