@@ -57,3 +57,36 @@ class Ollama:
         got = self.send({"model": self.model, "messages": out, "tools": list(tools), "stream": False, "options": {"temperature": 0}})["message"]
         calls = [Call(c["function"]["name"], c["function"].get("arguments") or {}) for c in got.get("tool_calls") or []]
         return Message("assistant", got.get("content") or "", calls)
+
+
+def calls_in(text, names):
+    """Find {"name": ..., "arguments": {...}} anywhere in a text. Returns (calls, the text without them)."""
+    out, rest, at, read = [], [], 0, json.JSONDecoder()
+    for m in re.finditer(r"\{", text):
+        if m.start() < at:
+            continue
+        try:
+            x, end = read.raw_decode(text, m.start())
+        except ValueError:
+            continue
+        name = isinstance(x, dict) and (x.get("name") or x.get("tool"))
+        if name in names:
+            args = x.get("arguments", x.get("parameters", x.get("args", {})))
+            out.append(Call(name, json.loads(args) if isinstance(args, str) else args or {}))
+            rest.append(text[at:m.start()])
+            at = end
+    rest = "".join(rest) + text[at:]
+    return out, re.sub(r"</?tool_call>|```(?:json)?\s*```", "", rest).strip()
+
+
+class ReadsText:
+    """Around any model: turns written tool calls into real ones."""
+
+    def __init__(self, model):
+        self.model = model
+
+    def __call__(self, messages, tools=()):
+        got = self.model(messages, tools)
+        if not got.calls and got.text:
+            got.calls, got.text = calls_in(got.text, {t["function"]["name"] for t in tools})
+        return got

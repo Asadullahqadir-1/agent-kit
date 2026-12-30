@@ -25,3 +25,12 @@ def test_ollama():
     got = Ollama("m", send=send)([Message("user", "1+1"), Message("assistant", "", [Call("add", {"a": 0})]), Message("tool", "0", tool="add")], [{"x": 1}])
     assert got.calls == [Call("add", {"a": 1})]
     assert sent[0]["messages"][1]["tool_calls"][0]["function"]["name"] == "add" and sent[0]["messages"][2]["tool_name"] == "add"
+
+
+def test_written_calls():
+    from agentkit.models import ReadsText, calls_in
+    text = 'I will add. <tool_call>{"name": "add", "arguments": {"a": {"b": 1}}}</tool_call>'
+    assert calls_in(text, {"add"}) == ([Call("add", {"a": {"b": 1}})], "I will add.")
+    assert calls_in('{"name": "Ali"}', {"add"}) == ([], '{"name": "Ali"}')
+    got = ReadsText(Script(text))([], [{"function": {"name": "add"}}])
+    assert got.calls and got.text == "I will add."
