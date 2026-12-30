@@ -35,3 +35,13 @@ def test_circles():
     same = Call("add", {"a": 1, "b": 1})
     r = Agent(Script(same, same, same, same), [add]).run("x")
     assert r.why == "stopped" and r.steps == 3 and "already did" in r.messages[-3].text
+
+
+def test_a_slow_tool():
+    import time
+
+    def sleep():
+        """Sleeps."""
+        time.sleep(5)
+    a = Agent(Script(Call("sleep"), "ok"), [sleep], tool_seconds=.05)
+    assert "longer than 0.05" in a.run("x").messages[-2].text

@@ -1,7 +1,7 @@
 """The loop that makes an agent out of a model."""
 from dataclasses import dataclass, field
 
-from .limits import shorten
+from .limits import in_time, shorten
 from .tools import Toolbox, ToolError, check
 from .types import Message
 
@@ -19,7 +19,8 @@ class Result:
 
 
 class Agent:
-    def __init__(self, model, tools=(), rules="You are a helpful assistant. Use the tools when you need facts.", max_steps=12, max_result=4000):
+    def __init__(self, model, tools=(), rules="You are a helpful assistant. Use the tools when you need facts.", max_steps=12, max_result=4000, tool_seconds=60):
+        self.tool_seconds = tool_seconds
         self.model, self.rules, self.max_steps, self.max_result = model, rules, max_steps, max_result
         self.box = tools if isinstance(tools, Toolbox) else Toolbox(tools)
 
@@ -27,7 +28,8 @@ class Agent:
         """Run one tool. A mistake becomes a text for the model, not a crash."""
         try:
             t = self.box.get(call.tool)
-            got = t.run(**check(t, call.args))
+            args = check(t, call.args)
+            got = in_time(lambda: t.run(**args), self.tool_seconds)
         except ToolError as e:
             return f"Error: {e}"
         except Exception as e:
