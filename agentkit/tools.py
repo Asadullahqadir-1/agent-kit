@@ -80,3 +80,28 @@ def check(t, args):
     if missing:
         raise ToolError(f"{t.name} needs {', '.join(missing)}")
     return {k: fit(v, known[k], k) for k, v in args.items() if v is not None}
+
+
+class Toolbox:
+    def __init__(self, tools=()):
+        self.tools = {}
+        for t in tools:
+            self.add(t)
+
+    def add(self, t):
+        t = t if isinstance(t, Tool) else tool(t)
+        if t.name in self.tools:
+            raise ValueError(f"there are two tools with the name {t.name}")
+        self.tools[t.name] = t
+        return t
+
+    def get(self, name):
+        if name not in self.tools:
+            raise ToolError(f"there is no tool {name!r}. There are: {', '.join(self.tools) or 'none'}")
+        return self.tools[name]
+
+    def only(self, *names):
+        return Toolbox(self.get(n) for n in names)
+
+    def describe(self):
+        return [{"type": "function", "function": {"name": t.name, "description": t.what, "parameters": t.schema}} for t in self.tools.values()]

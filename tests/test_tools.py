@@ -37,3 +37,14 @@ def test_clear_errors():
     for args, text in (({}, "needs city"), ({"town": "x"}, "does not know 'town'"), ({"city": 5}, "must be string"), ({"city": "x", "unit": "K"}, "one of C, F"), ({"city": "x", "days": "many"}, "integer"), ([], "object")):
         with pytest.raises(ToolError, match=text):
             check(weather, args)
+
+
+def test_toolbox():
+    import pytest
+    from agentkit.tools import Toolbox, ToolError
+    box = Toolbox([weather])
+    assert box.describe()[0]["function"]["name"] == "weather" and list(box.only("weather").tools) == ["weather"]
+    with pytest.raises(ValueError):
+        box.add(weather)
+    with pytest.raises(ToolError, match="There are: weather"):
+        box.get("wether")
