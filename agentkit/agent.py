@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from .approve import Approval
 from .limits import in_time, shorten
 from .tools import Toolbox, ToolError, check
+from .trace import Trace
 from .types import Message
 
 
@@ -20,8 +21,8 @@ class Result:
 
 
 class Agent:
-    def __init__(self, model, tools=(), rules="You are a helpful assistant. Use the tools when you need facts.", max_steps=12, max_result=4000, tool_seconds=60, approval=None):
-        self.tool_seconds, self.approval = tool_seconds, approval or Approval()
+    def __init__(self, model, tools=(), rules="You are a helpful assistant. Use the tools when you need facts.", max_steps=12, max_result=4000, tool_seconds=60, approval=None, trace=None):
+        self.tool_seconds, self.approval, self.trace = tool_seconds, approval or Approval(), trace or Trace()
         self.model, self.rules, self.max_steps, self.max_result = model, rules, max_steps, max_result
         self.box = tools if isinstance(tools, Toolbox) else Toolbox(tools)
 
@@ -49,10 +50,13 @@ class Agent:
                 budget.add(messages, said)
             messages.append(said)
             if not said.calls:
+                self.trace.add("answer", step=step, text=said.text)
                 return Result(said.text, "done", messages, step)
             for c in said.calls:
+                self.trace.add("call", step=step, tool=c.tool, args=c.args)
                 key = f"{c.tool} {sorted(c.args.items()) if isinstance(c.args, dict) else c.args}"
                 got = self.use(c)
+                self.trace.add("result", step=step, tool=c.tool, text=got, ok=not got.startswith("Error:"))
                 before.setdefault(key, []).append(got)
                 if before[key][-3:] == [got] * 3:
                     messages.append(Message("tool", got, tool=c.tool))
