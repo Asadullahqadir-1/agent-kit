@@ -12,3 +12,16 @@ def test_script():
 def test_the_script_ends():
     with pytest.raises(ModelError):
         Script()([])
+
+
+def test_ollama():
+    from agentkit.models import Ollama
+    from agentkit.types import Message
+    sent = []
+
+    def send(body):
+        sent.append(body)
+        return {"message": {"content": "", "tool_calls": [{"function": {"name": "add", "arguments": {"a": 1}}}]}}
+    got = Ollama("m", send=send)([Message("user", "1+1"), Message("assistant", "", [Call("add", {"a": 0})]), Message("tool", "0", tool="add")], [{"x": 1}])
+    assert got.calls == [Call("add", {"a": 1})]
+    assert sent[0]["messages"][1]["tool_calls"][0]["function"]["name"] == "add" and sent[0]["messages"][2]["tool_name"] == "add"

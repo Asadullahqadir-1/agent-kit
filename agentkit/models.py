@@ -29,3 +29,31 @@ class Script:
             return x
         calls = [x] if isinstance(x, Call) else x if isinstance(x, list) else []
         return Message("assistant", "" if calls else x, calls)
+
+
+class Ollama:
+    """Free and on your own computer: ollama pull qwen2.5:7b"""
+
+    def __init__(self, model="qwen2.5:7b", url="http://localhost:11434", send=None):
+        self.model, self.url, self.send = model, url, send or self.post
+
+    def post(self, body):
+        q = urllib.request.Request(self.url + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(q, timeout=300) as r:
+                return json.load(r)
+        except (urllib.error.URLError, TimeoutError) as e:
+            raise ModelError(f"Ollama does not answer at {self.url}: {e}") from e
+
+    def __call__(self, messages, tools=()):
+        out = []
+        for m in messages:
+            x = {"role": m.role, "content": m.text}
+            if m.calls:
+                x["tool_calls"] = [{"function": {"name": c.tool, "arguments": c.args}} for c in m.calls]
+            if m.tool:
+                x["tool_name"] = m.tool
+            out.append(x)
+        got = self.send({"model": self.model, "messages": out, "tools": list(tools), "stream": False, "options": {"temperature": 0}})["message"]
+        calls = [Call(c["function"]["name"], c["function"].get("arguments") or {}) for c in got.get("tool_calls") or []]
+        return Message("assistant", got.get("content") or "", calls)
