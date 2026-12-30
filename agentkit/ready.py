@@ -37,3 +37,44 @@ def calculate(formula: str):
         raise ToolError("you cannot divide by zero") from None
     except (SyntaxError, ValueError, TypeError, OverflowError, RecursionError) as e:
         raise ToolError(f"I cannot read this formula: {e}") from None
+
+
+class Folder:
+    """Read and write in this folder and nowhere else. Writing needs a yes."""
+
+    def __init__(self, root, most=200_000):
+        self.root, self.most = Path(root).resolve(), most
+
+    def at(self, name):
+        p = (self.root / name).resolve()
+        if p != self.root and self.root not in p.parents:
+            raise ToolError("this path is outside the allowed folder")
+        return p
+
+    def tools(self):
+        @tool
+        def list_files(folder: str = "."):
+            """Names of the files in a folder."""
+            p = self.at(folder)
+            if not p.is_dir():
+                raise ToolError(f"there is no folder {folder!r}")
+            return "\n".join(sorted(x.name + ("/" if x.is_dir() else "") for x in p.iterdir())) or "empty"
+
+        @tool
+        def read_file(name: str):
+            """The text of a file."""
+            p = self.at(name)
+            if not p.is_file():
+                raise ToolError(f"there is no file {name!r}")
+            if p.stat().st_size > self.most:
+                raise ToolError("this file is too big")
+            return p.read_text(encoding="utf-8", errors="replace")
+
+        @tool(risky=True)
+        def write_file(name: str, text: str):
+            """Write a file. An old file with this name is replaced."""
+            p = self.at(name)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+            return f"{len(text)} letters written to {name}"
+        return [list_files, read_file, write_file]
