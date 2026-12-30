@@ -25,3 +25,9 @@ def test_story():
     run(t)
     assert story(t.events) == "1. add(a=1, b=2)\n   -> 3\n2. add()\n   !! Error: add needs a, b\n3. says: 3"
     assert numbers(t.events) == {"tool calls": 2, "mistakes": 1, "used": {"add": 2}, "seconds": 8}
+
+
+def test_watch():
+    seen = []
+    run(Trace(watch=lambda e: seen.append(e["what"])))
+    assert seen == ["call", "result", "call", "result", "answer"]
